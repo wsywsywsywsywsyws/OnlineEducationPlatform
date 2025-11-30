@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- namespace必须与DAO接口全类名一致 -->
+<mapper namespace="com.example.dao.CommentMapper">
+    <!-- 新增评论 -->
+    <insert id="insertComment" parameterType="com.example.model.Comment">
+        INSERT INTO comment (user_id, content, create_time)
+        VALUES (#{userId}, #{content}, NOW())
+    </insert>
+
+    <!-- 根据用户ID查询评论 -->
+    <select id="selectCommentsByUserId" parameterType="Integer" resultType="com.example.model.Comment">
+        SELECT id, user_id AS userId, content, create_time AS createTime
+        FROM comment
+        WHERE user_id = #{userId}
+    </select>
+
+    <!-- 查询所有评论 -->
+    <select id="selectAllComments" resultType="com.example.model.Comment">
+        SELECT id, user_id AS userId, content, create_time AS createTime
+        FROM comment
+    </select>
+</mapper>
