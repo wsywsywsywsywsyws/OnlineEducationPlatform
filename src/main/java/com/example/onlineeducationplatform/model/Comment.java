@@ -2,18 +2,16 @@ package com.example.onlineeducationplatform.model;
 
 import java.util.Date;
 
-// 评论实体类，与数据库comment表字段对应
 public class Comment {
-    // 主键ID
     private Integer id;
-    // 评论所属用户ID（关联user表）
-    private Integer userId;
-    // 评论内容
+    private Integer userId; // 对应数据库的user_id
     private String content;
-    // 评论时间
-    private Date createTime;
+    private Date createTime; // 对应数据库的create_time
 
-    // Getter和Setter方法（必须，MyBatis映射需要）
+    // 必须提供无参构造器（MyBatis反射需要）
+    public Comment() {}
+
+    // Getter和Setter方法
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }
     public Integer getUserId() { return userId; }

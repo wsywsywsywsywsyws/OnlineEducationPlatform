@@ -8,11 +8,15 @@
   <name>ssm_project</name>
 
   <properties>
-    <spring.version>6.0.13</spring.version> <!-- Spring 6.x，适配Jakarta Servlet -->
+    <spring.version>6.0.13</spring.version> <!-- Spring 6.x -->
     <mybatis.version>3.5.13</mybatis.version>
-    <mybatis-spring.version>3.0.3</mybatis-spring.version> <!-- MyBatis-Spring 3.x，适配Spring 6 -->
+    <mybatis-spring.version>3.0.3</mybatis-spring.version> <!-- 适配Spring 6 -->
     <mysql.version>8.0.33</mysql.version>
     <servlet.version>6.0.0</servlet.version>
+    <!-- Shiro版本：适配Spring 6 + Jakarta Servlet 6 -->
+    <shiro.version>2.0.1</shiro.version>
+    <!-- JWT版本 -->
+    <jjwt.version>0.11.5</jjwt.version>
   </properties>
 
   <dependencies>
@@ -52,7 +56,7 @@
       <version>${mysql.version}</version>
     </dependency>
 
-    <!-- Jackson核心依赖：用于Java对象与JSON的转换 -->
+    <!-- Jackson核心依赖 -->
     <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
@@ -76,6 +80,62 @@
       <version>${servlet.version}</version>
       <scope>provided</scope>
     </dependency>
+
+    <!-- Shiro核心（适配Spring 6 + Jakarta） -->
+    <!-- 将shiro-core的版本从硬编码改为变量引用 -->
+    <dependency>
+      <groupId>org.apache.shiro</groupId>
+      <artifactId>shiro-core</artifactId>
+      <version>${shiro.version}</version> <!-- 原硬编码2.0.1，改为变量 -->
+    </dependency>
+    <!-- Shiro与Spring 6集成 -->
+    <dependency>
+      <groupId>org.apache.shiro</groupId>
+      <artifactId>shiro-spring</artifactId>
+      <version>${shiro.version}</version>
+      <exclusions>
+        <!-- 排除旧的Spring依赖，避免冲突 -->
+        <exclusion>
+          <groupId>org.springframework</groupId>
+          <artifactId>spring-context</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.springframework</groupId>
+          <artifactId>spring-web</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <!-- Shiro的Jakarta Servlet适配器（适配Servlet 6） -->
+    <dependency>
+      <groupId>org.apache.shiro</groupId>
+      <artifactId>shiro-web</artifactId>
+      <version>${shiro.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>javax.servlet</groupId>
+          <artifactId>javax.servlet-api</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+
+    <!-- JWT依赖 -->
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-api</artifactId>
+      <version>${jjwt.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-impl</artifactId>
+      <version>${jjwt.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-jackson</artifactId>
+      <version>${jjwt.version}</version>
+      <scope>runtime</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -90,6 +150,15 @@
           <source>17</source>
           <target>17</target>
           <encoding>UTF-8</encoding>
+        </configuration>
+      </plugin>
+      <!-- 打包War包插件 -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-war-plugin</artifactId>
+        <version>3.4.0</version>
+        <configuration>
+          <failOnMissingWebXml>false</failOnMissingWebXml> <!-- Servlet 6无需web.xml -->
         </configuration>
       </plugin>
     </plugins>

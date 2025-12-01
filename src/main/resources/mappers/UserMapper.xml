@@ -1,29 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- namespace必须与Mapper接口全限定名一致 -->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.example.onlineeducationplatform.mapper.UserMapper">
-
-    <!-- 查询用户：id对应接口方法参数，resultType对应返回值类型（别名，无需全限定名） -->
-    <select id="selectUserById" parameterType="Integer" resultType="User">
-        SELECT id, username, password, email FROM users WHERE id = #{id}
+    <!-- 根据用户名查询用户 -->
+    <select id="selectByUsername" parameterType="String" resultType="com.example.onlineeducationplatform.model.User">
+        SELECT id, username, password FROM users WHERE username = #{username}
     </select>
 
-    <!-- 新增用户：useGeneratedKeys="true"获取自增主键，keyProperty="id"映射到User的id字段 -->
-    <insert id="insertUser" parameterType="User" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO users (username, password, email) VALUES (#{username}, #{password}, #{email})
-    </insert>
-
-    <!-- 更新用户 -->
-    <update id="updateUser" parameterType="User">
-        UPDATE users SET username = #{username}, password = #{password}, email = #{email} WHERE id = #{id}
-    </update>
-
-    <select id="selectAllUsers" resultType="com.example.onlineeducationplatform.model.User">
-        SELECT * FROM users
+    <!-- 查询用户角色 -->
+    <select id="selectRolesByUserId" parameterType="Integer" resultType="String">
+        SELECT r.role_name FROM roles r
+                                    JOIN user_roles ur ON r.id = ur.role_id
+        WHERE ur.user_id = #{userId}
     </select>
 
-    <!-- 删除用户 -->
-    <delete id="deleteUser" parameterType="Integer">
-        DELETE FROM users WHERE id = #{id}
-    </delete>
+    <!-- 查询用户权限 -->
+    <select id="selectPermissionsByUserId" parameterType="Integer" resultType="String">
+        SELECT p.perm_name FROM permissions p
+                                    JOIN role_permissions rp ON p.id = rp.perm_id
+                                    JOIN user_roles ur ON rp.role_id = ur.role_id
+        WHERE ur.user_id = #{userId}
+    </select>
 </mapper>

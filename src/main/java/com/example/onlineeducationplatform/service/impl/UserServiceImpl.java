@@ -3,40 +3,26 @@ package com.example.onlineeducationplatform.service.impl;
 import com.example.onlineeducationplatform.mapper.UserMapper;
 import com.example.onlineeducationplatform.model.User;
 import com.example.onlineeducationplatform.service.UserService;
+import com.example.onlineeducationplatform.util.JwtUtil;
+import org.apache.shiro.SecurityUtils;
+import org.apache.shiro.authc.UsernamePasswordToken;
+import org.apache.shiro.subject.Subject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import java.util.List;
 
 @Service
 public class UserServiceImpl implements UserService {
-
     @Autowired
     private UserMapper userMapper;
 
-    // 原有方法
     @Override
-    public User getUserById(int id) {
-        return userMapper.selectUserById(id);
-    }
+    public String login(String username, String password) {
+        // 1. Shiro认证
+        Subject subject = SecurityUtils.getSubject();
+        UsernamePasswordToken token = new UsernamePasswordToken(username, password);
+        subject.login(token); // 触发Shiro的Realm认证
 
-    @Override
-    public void insertUser(User user) {
-        userMapper.insertUser(user);
-    }
-
-    @Override
-    public void updateUser(User user) {
-        userMapper.updateUser(user);
-    }
-
-    @Override
-    public void deleteUser(int id) {
-        userMapper.deleteUser(id);
-    }
-
-    // 新增：实现查询所有用户
-    @Override
-    public List<User> getAllUsers() {
-        return userMapper.selectAllUsers();
+        // 2. 生成JWT令牌
+        return JwtUtil.generateToken(username);
     }
 }

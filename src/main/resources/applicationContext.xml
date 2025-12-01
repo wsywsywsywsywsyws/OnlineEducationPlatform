@@ -11,10 +11,12 @@
         http://www.springframework.org/schema/tx
         https://www.springframework.org/schema/tx/spring-tx.xsd">
 
-    <!-- 1. 加载数据库配置 -->
-    <context:property-placeholder location="classpath:jdbc.properties"/>
+    <!-- ================================= 基础环境配置 ================================= -->
+    <!-- 1. 加载数据库配置文件（jdbc.properties） -->
+    <context:property-placeholder location="classpath:jdbc.properties"
+                                  ignore-unresolvable="true"/>
 
-    <!-- 2. 配置数据源（MySQL 8.0） -->
+    <!-- 2. 配置MySQL 8.0数据源（DriverManagerDataSource，适合开发环境） -->
     <bean id="dataSource" class="org.springframework.jdbc.datasource.DriverManagerDataSource">
         <property name="driverClassName" value="${jdbc.driver}"/>
         <property name="url" value="${jdbc.url}"/>
@@ -22,26 +24,117 @@
         <property name="password" value="${jdbc.password}"/>
     </bean>
 
-    <!-- 3. 配置MyBatis SqlSessionFactory -->
+    <!-- 3. 配置MyBatis SqlSessionFactory（核心，关联数据源+Mapper文件） -->
     <bean id="sqlSessionFactory" class="org.mybatis.spring.SqlSessionFactoryBean">
+        <!-- 关联数据源 -->
         <property name="dataSource" ref="dataSource"/>
+        <!-- 扫描Mapper XML文件（路径与你的mappers目录一致） -->
         <property name="mapperLocations" value="classpath:mappers/*.xml"/>
+        <!-- 关联MyBatis全局配置文件（若存在） -->
         <property name="configLocation" value="classpath:mybatis-config.xml"/>
+        <!-- （可选）配置实体类别名包（简化Mapper XML中的resultType） -->
+        <property name="typeAliasesPackage" value="com.example.onlineeducationplatform.model"/>
     </bean>
 
-    <!-- Service扫描 -->
-    <context:component-scan base-package="com.example.onlineeducationplatform.service"/>
-    <!-- Mapper扫描 -->
+    <!-- 4. 扫描Mapper接口（自动生成代理对象，无需手动写实现类） -->
     <bean class="org.mybatis.spring.mapper.MapperScannerConfigurer">
+        <!-- 扫描你的Mapper接口包路径（必须与实际路径一致） -->
         <property name="basePackage" value="com.example.onlineeducationplatform.mapper"/>
+        <!-- 关联SqlSessionFactory（可选，Spring会自动匹配） -->
+        <property name="sqlSessionFactoryBeanName" value="sqlSessionFactory"/>
     </bean>
 
-    <!-- 5. 事务管理器 -->
+    <!-- 5. 配置事务管理器（基于数据源，支持@Transactional注解） -->
     <bean id="transactionManager" class="org.springframework.jdbc.datasource.DataSourceTransactionManager">
         <property name="dataSource" ref="dataSource"/>
     </bean>
 
-    <!-- 6. 扫描Service层（你的实际包路径） -->
-    <context:component-scan base-package="com.example.onlineeducationplatform.service"/>
+    <!-- 6. 开启事务注解支持（扫描@Transactional注解） -->
+    <tx:annotation-driven transaction-manager="transactionManager"/>
+
+    <!-- 7. 扫描Service层（扫描@Service注解的Bean） -->
+    <context:component-scan base-package="com.example.onlineeducationplatform.service">
+        <!-- 仅扫描Service层，避免重复扫描（如Controller在spring-mvc.xml中扫描） -->
+        <context:include-filter type="annotation" expression="org.springframework.stereotype.Service"/>
+    </context:component-scan>
+
+
+    <!-- ================================= Shiro 安全配置 ================================= -->
+    <!-- 1. 自定义Realm（认证+授权核心逻辑，需与你的CustomRealm路径一致） -->
+    <bean id="customRealm" class="com.example.onlineeducationplatform.config.CustomRealm">
+        <!-- 配置密码加密策略（与你加密存储密码的策略一致：SHA-256 + 1024次哈希） -->
+        <property name="credentialsMatcher">
+            <bean class="org.apache.shiro.authc.credential.HashedCredentialsMatcher">
+                <property name="hashAlgorithmName" value="SHA-256"/> <!-- 加密算法 -->
+                <property name="hashIterations" value="1024"/> <!-- 哈希次数 -->
+                <property name="storedCredentialsHexEncoded" value="true"/> <!-- 存储密码是否为16进制（默认true） -->
+            </bean>
+        </property>
+    </bean>
+
+    <!-- 2. Shiro安全管理器（整合Realm，核心组件） -->
+    <bean id="securityManager" class="org.apache.shiro.web.mgt.DefaultWebSecurityManager">
+        <!-- 关联自定义Realm -->
+        <property name="realm" ref="customRealm"/>
+        <!-- （可选）配置会话管理器（若需自定义会话） -->
+        <property name="sessionManager">
+            <bean class="org.apache.shiro.web.session.mgt.DefaultWebSessionManager">
+                <property name="globalSessionTimeout" value="1800000"/> <!-- 会话超时时间：30分钟（毫秒） -->
+                <property name="deleteInvalidSessions" value="true"/> <!-- 删除无效会话 -->
+            </bean>
+        </property>
+    </bean>
+
+    <!-- 3. Shiro过滤器链（拦截HTTP请求，控制访问权限） -->
+    <bean id="shiroFilter" class="org.apache.shiro.spring.web.ShiroFilterFactoryBean">
+        <!-- 关联安全管理器 -->
+        <property name="securityManager" ref="securityManager"/>
+        <!-- 登录页面路径（需与你的前端登录页URL一致，匿名用户访问需认证的接口时会跳转至此） -->
+        <property name="loginUrl" value="/login.html"/>
+        <!-- 未授权页面路径（用户无权限访问时跳转至此） -->
+        <property name="unauthorizedUrl" value="/unauthorized.html"/>
+        <!-- 拦截规则配置（key：URL路径，value：过滤器） -->
+        <property name="filterChainDefinitionMap">
+            <map>
+                <!-- 关键修改：适配上下文路径+允许OPTIONS请求 -->
+                <entry key="/ssm_project_war_exploded/api/login" value="anon,OPTIONS"/>
+                <entry key="/api/login" value="anon,OPTIONS"/>
+
+                <!-- 匿名访问：静态资源 -->
+                <entry key="/login.html" value="anon"/>
+                <entry key="/unauthorized.html" value="anon"/>
+                <entry key="/css/**" value="anon"/>
+                <entry key="/js/**" value="anon"/>
+                <entry key="/images/**" value="anon"/>
+
+                <!-- 管理员专属接口：需认证 + 拥有ADMIN角色 -->
+                <entry key="/api/admin/**" value="authc,roles[ADMIN]"/>
+
+                <!-- 普通用户接口：仅需认证（登录后可访问） -->
+                <entry key="/api/user/**" value="authc"/>
+
+                <!-- 其他所有接口：默认需认证（兜底规则，放最后） -->
+                <entry key="/**" value="authc"/>
+            </map>
+        </property>
+    </bean>
+
+    <!-- 4. Shiro生命周期管理器（自动初始化/销毁Shiro组件，如安全管理器、会话管理器） -->
+    <bean id="lifecycleBeanPostProcessor" class="org.apache.shiro.spring.LifecycleBeanPostProcessor"/>
+
+    <!-- 5. 开启Shiro注解支持（如@RequiresRoles、@RequiresPermissions） -->
+    <!-- 步骤1：配置自动代理创建器（依赖生命周期管理器，确保Shiro组件先初始化） -->
+    <bean class="org.springframework.aop.framework.autoproxy.DefaultAdvisorAutoProxyCreator" depends-on="lifecycleBeanPostProcessor">
+        <property name="proxyTargetClass" value="true"/> <!-- 使用CGLIB代理（支持类代理，更灵活） -->
+    </bean>
+    <!-- 步骤2：配置授权Advisor（关联安全管理器，解析Shiro注解） -->
+    <bean class="org.apache.shiro.spring.security.interceptor.AuthorizationAttributeSourceAdvisor">
+        <property name="securityManager" ref="securityManager"/>
+    </bean>
+
+    <!-- 扫描配置类（包含CorsConfig） -->
+    <context:component-scan base-package="com.example.onlineeducationplatform">
+        <context:include-filter type="annotation" expression="org.springframework.context.annotation.Configuration"/>
+    </context:component-scan>
 
 </beans>
